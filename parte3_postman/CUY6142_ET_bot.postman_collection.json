@@ -59,10 +59,10 @@
       }
     },
     {
-      "name": "2. Crear la sala con los apellidos de la pareja",
+      "name": "2. Buscar la sala con los apellidos (o crearla si no existe)",
       "request": {
-        "method": "POST",
-        "description": "",
+        "method": "GET",
+        "description": "Busca una sala con el título de sala_titulo. Si ya existe, reutiliza la más antigua; si no existe, la crea. Así todo queda en una sola sala.",
         "auth": {
           "type": "bearer",
           "bearer": [
@@ -73,14 +73,9 @@
             }
           ]
         },
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
+        "header": [],
         "url": {
-          "raw": "https://webexapis.com/v1/rooms",
+          "raw": "https://webexapis.com/v1/rooms?type=group&max=1000",
           "protocol": "https",
           "host": [
             "webexapis",
@@ -89,16 +84,17 @@
           "path": [
             "v1",
             "rooms"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"title\": \"{{sala_titulo}}\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "group"
+            },
+            {
+              "key": "max",
+              "value": "1000"
             }
-          }
+          ]
         }
       },
       "event": [
@@ -107,8 +103,23 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Sala creada (200)', function(){ pm.response.to.have.status(200); });",
-              "pm.collectionVariables.set('room_id', pm.response.json().id);"
+              "pm.test('Listado de salas (200)', function(){ pm.response.to.have.status(200); });",
+              "const titulo = pm.collectionVariables.get('sala_titulo');",
+              "const salas = pm.response.json().items.filter(s => s.title === titulo)",
+              "  .sort((a, b) => new Date(a.created) - new Date(b.created));",
+              "if (salas.length > 0) {",
+              "  pm.collectionVariables.set('room_id', salas[0].id);",
+              "  console.log('Sala existente reutilizada: ' + titulo);",
+              "} else {",
+              "  pm.sendRequest({",
+              "    url: 'https://webexapis.com/v1/rooms', method: 'POST',",
+              "    header: { 'Authorization': 'Bearer ' + pm.collectionVariables.get('token_personal'), 'Content-Type': 'application/json' },",
+              "    body: { mode: 'raw', raw: JSON.stringify({ title: titulo }) }",
+              "  }, function (err, res) {",
+              "    pm.collectionVariables.set('room_id', res.json().id);",
+              "    console.log('Sala creada: ' + titulo);",
+              "  });",
+              "}"
             ]
           }
         }
@@ -156,7 +167,18 @@
             }
           }
         }
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Bot en la sala (200 = agregado, 409 = ya estaba)', function(){ pm.expect(pm.response.code).to.be.oneOf([200, 409]); });"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "4. Enviar mensaje al bot en la sala (mencion)",
@@ -203,51 +225,7 @@
       }
     },
     {
-      "name": "5. Enviar mensaje directo al bot",
-      "request": {
-        "method": "POST",
-        "description": "",
-        "auth": {
-          "type": "bearer",
-          "bearer": [
-            {
-              "key": "token",
-              "value": "{{token_personal}}",
-              "type": "string"
-            }
-          ]
-        },
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "https://webexapis.com/v1/messages",
-          "protocol": "https",
-          "host": [
-            "webexapis",
-            "com"
-          ],
-          "path": [
-            "v1",
-            "messages"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"toPersonEmail\": \"{{bot_email}}\",\n  \"text\": \"Hola bot, este es un mensaje directo desde Postman\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        }
-      }
-    },
-    {
-      "name": "6. Comprobar: el bot lee los mensajes de la sala (token del bot)",
+      "name": "5. Comprobar: el bot lee los mensajes de la sala (token del bot)",
       "request": {
         "method": "GET",
         "description": "En una sala grupal un bot solo puede leer los mensajes donde lo mencionan; por eso el paso 4 lo menciona.",
