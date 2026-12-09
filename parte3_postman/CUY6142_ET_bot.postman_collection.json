@@ -1,0 +1,290 @@
+{
+  "info": {
+    "name": "CUY6142 - Practica ET - Bot en sala (Parte 3, punto 5)",
+    "description": "Orden: 1 -> 2 -> 3 -> 4 -> 5. El paso 2 guarda el roomId automaticamente en la variable room_id.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "token_personal",
+      "value": "pega_aqui_tu_token_personal"
+    },
+    {
+      "key": "token_bot",
+      "value": "pega_aqui_el_token_del_bot"
+    },
+    {
+      "key": "bot_email",
+      "value": "bot_nombre_apellido@webex.bot"
+    },
+    {
+      "key": "sala_titulo",
+      "value": "apellido1_apellido2"
+    },
+    {
+      "key": "room_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Verificar el bot (token del bot)",
+      "request": {
+        "method": "GET",
+        "description": "Debe responder 200 con type=bot y el displayName bot_nombre_apellido.",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token_bot}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "https://webexapis.com/v1/people/me",
+          "protocol": "https",
+          "host": [
+            "webexapis",
+            "com"
+          ],
+          "path": [
+            "v1",
+            "people",
+            "me"
+          ]
+        }
+      }
+    },
+    {
+      "name": "2. Crear la sala con los apellidos de la pareja",
+      "request": {
+        "method": "POST",
+        "description": "",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token_personal}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "https://webexapis.com/v1/rooms",
+          "protocol": "https",
+          "host": [
+            "webexapis",
+            "com"
+          ],
+          "path": [
+            "v1",
+            "rooms"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"{{sala_titulo}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Sala creada (200)', function(){ pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('room_id', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Agregar el bot a la sala",
+      "request": {
+        "method": "POST",
+        "description": "",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token_personal}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "https://webexapis.com/v1/memberships",
+          "protocol": "https",
+          "host": [
+            "webexapis",
+            "com"
+          ],
+          "path": [
+            "v1",
+            "memberships"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"roomId\": \"{{room_id}}\",\n  \"personEmail\": \"{{bot_email}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "4. Enviar mensaje al bot en la sala (mencion)",
+      "request": {
+        "method": "POST",
+        "description": "",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token_personal}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "https://webexapis.com/v1/messages",
+          "protocol": "https",
+          "host": [
+            "webexapis",
+            "com"
+          ],
+          "path": [
+            "v1",
+            "messages"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"roomId\": \"{{room_id}}\",\n  \"markdown\": \"<@personEmail:{{bot_email}}> Hola bot, mensaje enviado desde Postman\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "5. Enviar mensaje directo al bot",
+      "request": {
+        "method": "POST",
+        "description": "",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token_personal}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "https://webexapis.com/v1/messages",
+          "protocol": "https",
+          "host": [
+            "webexapis",
+            "com"
+          ],
+          "path": [
+            "v1",
+            "messages"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"toPersonEmail\": \"{{bot_email}}\",\n  \"text\": \"Hola bot, este es un mensaje directo desde Postman\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "6. Comprobar: el bot lee los mensajes de la sala (token del bot)",
+      "request": {
+        "method": "GET",
+        "description": "En una sala grupal un bot solo puede leer los mensajes donde lo mencionan; por eso el paso 4 lo menciona.",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token_bot}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": {
+          "raw": "https://webexapis.com/v1/messages?roomId={{room_id}}&mentionedPeople=me",
+          "protocol": "https",
+          "host": [
+            "webexapis",
+            "com"
+          ],
+          "path": [
+            "v1",
+            "messages"
+          ],
+          "query": [
+            {
+              "key": "roomId",
+              "value": "{{room_id}}"
+            },
+            {
+              "key": "mentionedPeople",
+              "value": "me"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

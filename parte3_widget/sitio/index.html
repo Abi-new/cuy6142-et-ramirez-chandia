@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TeleAndes · Soluciones de comunicación para empresas</title>
+  <link rel="stylesheet" href="estilo.css">
+
+  <!-- ================================================================
+       PARTE A: agrega aquí las líneas que cargan el widget y el SDK de Webex
+       ================================================================ -->
+  <!-- Widget de espacio (chat): crea el objeto global webex.widget -->
+  <link rel="stylesheet" href="https://code.s4d.io/widget-space/production/main.css">
+  <script src="https://code.s4d.io/widget-space/production/bundle.js"></script>
+  <!-- SDK de Webex (videollamada): crea el objeto global Webex (con mayúscula) -->
+  <script src="https://unpkg.com/webex@3.12.0/umd/webex.min.js"></script>
+
+</head>
+<body>
+  <header>
+    <div class="marca">TeleAndes</div>
+    <nav><a href="#">Inicio</a><a href="#">Servicios</a><a href="#">Contacto</a></nav>
+  </header>
+
+  <div class="barra-token" style="background:#fff3cd;padding:8px 16px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <span>Práctica CUY6142 · token de Webex de la página:</span>
+    <input id="campo-token" type="password" placeholder="Pega aquí tu token personal" style="flex:1;min-width:200px;padding:4px">
+    <button onclick="guardarToken()">Guardar</button>
+    <span id="estado-token"></span>
+  </div>
+  <script>document.getElementById("estado-token").textContent = sessionStorage.getItem("token_webex") ? "Token cargado en esta pestaña" : "Sin token";</script>
+
+  <section class="portada">
+    <h1>Comunicaciones unificadas para tu empresa</h1>
+    <p>Telefonía IP, videoconferencia y mesa de ayuda en un solo lugar. Habla con un ejecutivo sin salir de esta página.</p>
+  </section>
+
+  <section class="servicios">
+    <div class="tarjeta">
+      <h2>Telefonía IP</h2>
+      <p>Centrales virtuales, anexos y números para todas tus sucursales.</p>
+      <button class="boton" onclick="abrirAtencion('message')">Escribir a un ejecutivo</button>
+    </div>
+    <div class="tarjeta">
+      <h2>Videoconferencia</h2>
+      <p>Salas de reuniones equipadas y licencias para equipos híbridos.</p>
+      <button class="boton secundario" onclick="abrirAtencion('meet')">Llamar a un ejecutivo</button>
+    </div>
+    <div class="tarjeta">
+      <h2>Mesa de ayuda</h2>
+      <p>Soporte técnico para tus usuarios, por chat o videollamada.</p>
+      <button class="boton" onclick="abrirAtencion('message')">Pedir ayuda</button>
+    </div>
+  </section>
+
+  <footer>TeleAndes es una empresa ficticia creada para el curso CUY6142 · Duoc UC</footer>
+
+  <!-- Panel de atención: se abre con los botones y muestra el widget -->
+  <aside id="panel-atencion">
+    <div class="barra">
+      <span>Atención a clientes</span>
+      <button onclick="cerrarAtencion()" title="Cerrar">✕</button>
+    </div>
+    <div id="contenedor-widget"></div>
+  </aside>
+
+  <script>
+    var panel = document.getElementById("panel-atencion");
+    var actual = null;    // contenedor del widget de chat abierto
+    var reunion = null;   // videollamada en curso (SDK)
+
+    function cerrarAtencion() {
+      if (actual && typeof webex !== "undefined") { webex.widget(actual).remove(); }
+      actual = null;
+      if (reunion) { reunion.leave(); reunion = null; }   // sale de la videollamada
+      if (camara) { camara.stop(); camara = null; }        // apaga la cámara
+      if (microfono) { microfono.stop(); microfono = null; } // apaga el micrófono
+      document.getElementById("contenedor-widget").innerHTML = "";
+      panel.style.display = "none";
+    }
+
+    // ================================================================
+    // PARTE B: datos de la cuenta de atención web (la página) y del
+    //          ejecutivo que atiende (tu compañero/a)
+    // ================================================================
+    // Token de la cuenta que "usa" la página (en la práctica: TU token personal,
+    // que dura 12 h). Ojo: en un sitio real NUNCA se deja un token en el HTML;
+    // se usa una Guest Issuer / Service App desde un servidor.
+    // Para no dejar el token escrito en el archivo, la página lo pide en la
+    // barra superior y lo guarda solo en esta pestaña (sessionStorage).
+    var TOKEN_PAGINA = sessionStorage.getItem("token_webex") || "";
+    // Correo Webex del ejecutivo que atiende (tu compañero/a)
+    var EMAIL_EJECUTIVO = "mar.chandiar@duocuc.cl";
+    // A quién se llama con el botón "Llamar a un ejecutivo". Puede ser el mismo
+    // correo o el enlace de su sala personal (https://SITIO.webex.com/meet/usuario).
+    var DESTINO_LLAMADA = EMAIL_EJECUTIVO;
+
+    var sdk = null;        // instancia del SDK (no se llama "webex" para no pisar al widget)
+    var camara = null, microfono = null;
+
+    // ================================================================
+    // PARTE C: pega aquí las funciones abrirAtencion() y videollamada()
+    // ================================================================
+    function guardarToken() {
+      var campo = document.getElementById("campo-token");
+      TOKEN_PAGINA = campo.value.trim();
+      sessionStorage.setItem("token_webex", TOKEN_PAGINA);
+      campo.value = "";
+      document.getElementById("estado-token").textContent = TOKEN_PAGINA ? "Token cargado en esta pestaña" : "Sin token";
+    }
+
+    function abrirAtencion(actividad) {
+      if (!TOKEN_PAGINA) { document.getElementById("estado-token").textContent = "Primero pega el token aquí"; return; }
+      cerrarAtencion();                  // limpia cualquier atención anterior
+      panel.style.display = "flex";      // muestra el panel flotante
+      if (actividad === "meet") { videollamada(); return; }
+
+      // Chat con el ejecutivo usando el Space Widget
+      actual = document.createElement("div");
+      actual.style.height = "100%";
+      document.getElementById("contenedor-widget").appendChild(actual);
+      webex.widget(actual).spaceWidget({
+        accessToken: TOKEN_PAGINA,
+        destinationType: "email",
+        destinationId: EMAIL_EJECUTIVO,
+        initialActivity: "message"
+      });
+    }
+
+    async function videollamada() {
+      var zona = document.getElementById("contenedor-widget");
+      zona.innerHTML =
+        '<div class="llamada">' +
+        '  <div class="estado" id="estado">Conectando con un ejecutivo…</div>' +
+        '  <video id="video-remoto" autoplay playsinline></video>' +
+        '  <video id="video-local" autoplay playsinline muted style="height:110px;width:auto"></video>' +
+        '  <audio id="audio-remoto" autoplay></audio>' +
+        '</div>';
+      var estado = function (t) { var e = document.getElementById("estado"); if (e) e.textContent = t; };
+      if (!window.isSecureContext) { estado("La página no está en HTTPS: el navegador bloqueará cámara y micrófono."); return; }
+
+      var paso = "iniciar el SDK";
+      try {
+        // 1. Iniciar el SDK y registrar el navegador como dispositivo (solo la primera vez)
+        if (!sdk) {
+          sdk = Webex.init({ credentials: { access_token: TOKEN_PAGINA } });
+          await new Promise(function (listo) { if (sdk.ready) listo(); else sdk.once("ready", listo); });
+          paso = "registrar el dispositivo";
+          await sdk.meetings.register();
+        }
+        // 2. Crear la llamada hacia el ejecutivo
+        paso = "crear la llamada";
+        reunion = await sdk.meetings.create(DESTINO_LLAMADA);
+        reunion.on("media:ready", function (m) {
+          if (m.type === "remoteVideo") document.getElementById("video-remoto").srcObject = m.stream;
+          if (m.type === "remoteAudio") document.getElementById("audio-remoto").srcObject = m.stream;
+        });
+        reunion.on("meeting:self:lobbyWaiting", function () { estado("En sala de espera: el ejecutivo debe admitirte."); });
+
+        // 3. Abrir micrófono y cámara (si falta alguno, se entra igual)
+        paso = "abrir micrófono y cámara";
+        var locales = {};
+        try { microfono = await sdk.meetings.mediaHelpers.createMicrophoneStream({}); locales.microphone = microfono; } catch (e) {}
+        try {
+          camara = await sdk.meetings.mediaHelpers.createCameraStream({});
+          locales.camera = camara;
+          document.getElementById("video-local").srcObject = camara.outputStream;
+        } catch (e) {}
+
+        // 4. Unirse, esperar admisión si hay lobby y conectar audio/video
+        paso = "unirse a la llamada";
+        await reunion.join();
+        if (reunion.isUserUnadmitted) {
+          await new Promise(function (ok) { reunion.on("meeting:self:guestAdmitted", ok); });
+        }
+        paso = "conectar audio y video";
+        await reunion.addMedia({ localStreams: locales });
+        estado("En llamada con el ejecutivo.");
+      } catch (e) {
+        estado("Error al " + paso + ": " + (e && e.message ? e.message : e));
+        console.error(paso, e);
+      }
+    }
+
+  </script>
+</body>
+</html>
